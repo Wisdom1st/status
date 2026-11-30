@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="每日状态表">
+<meta name="theme-color" content="#f3eee4">
+<meta name="format-detection" content="telephone=no">
+<meta name="description" content="每日状态表：按今天的状态，列出可工作和运动、上课的时间，以及日常提醒。数据只存在你自己的手机里。">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="apple-touch-icon.png">
+<title>每日状态表</title>
+<style>
+:root {
+  --paper: #f3eee4;
+  --paper-deep: #e8dfd0;
+  --card: #fffcf6;
+  --ink: #1f1a14;
+  --ink-soft: #4a433a;
+  --ink-faint: #8a8175;
+  --cinnabar: #9e2a2b;
+  --cinnabar-soft: #c45c4a;
+  --rule: #c9bba6;
+  --shadow: 0 8px 24px rgba(70, 45, 25, .07);
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --font: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+}
+body {
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  padding: calc(20px + var(--safe-t)) 18px calc(28px + var(--safe-b));
+  min-height: 100dvh;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: rgba(158, 42, 43, .12);
+}
+.wrap { max-width: 430px; margin: 0 auto; }
+h1 {
+  font-size: 1.45rem;
+  font-weight: 650;
+  letter-spacing: .08em;
+  margin: 0 0 4px;
+}
+h1:after {
+  content: "";
+  display: block;
+  width: 2.4rem;
+  height: 3px;
+  background: var(--cinnabar);
+  margin-top: 8px;
+  border-radius: 2px;
+}
+.date-line {
+  margin: 14px 0 0;
+  font-size: 1.05rem;
+  color: var(--ink-soft);
+}
+.sabbath {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--cinnabar);
+  letter-spacing: .04em;
+}
+.status-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+  margin: 18px 0 8px;
+}
+.status-btn {
+  appearance: none;
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 650;
+  letter-spacing: .12em;
+  min-height: 56px;
+  padding: 10px 6px;
+  border-radius: 14px;
+  border: 1px solid var(--rule);
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+  box-shadow: var(--shadow);
+}
+.status-btn:focus-visible { outline: 2px solid var(--cinnabar); outline-offset: 2px; }
+.status-btn:active { transform: scale(.98); }
+.status-btn.is-on {
+  background: var(--cinnabar);
+  border-color: var(--cinnabar);
+  color: #fffaf3;
+  box-shadow: none;
+}
+.hint {
+  color: var(--ink-faint);
+  font-size: 14px;
+  margin: 8px 0 0;
+}
+.summary {
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  background: var(--card);
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  font-size: 14px;
+  color: var(--ink-soft);
+  line-height: 1.7;
+}
+.summary strong { color: var(--ink); font-weight: 650; }
+section.block {
+  margin-top: 22px;
+}
+section.block h2 {
+  margin: 0 0 10px;
+  font-size: 1.05rem;
+  font-weight: 650;
+  letter-spacing: .08em;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+section.block h2 .subnote {
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--ink-faint);
+  letter-spacing: 0;
+}
+.note {
+  font-size: 13px;
+  color: var(--ink-faint);
+  margin: 0 0 10px;
+}
+.card-list { display: flex; flex-direction: column; gap: 8px; }
+.slot, .task {
+  background: var(--card);
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  padding: 12px 14px;
+  box-shadow: var(--shadow);
+}
+.slot-head, .task {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.slot-main { flex: 1; min-width: 0; }
+.slot-title, .task-text {
+  font-weight: 650;
+  font-size: 16px;
+}
+.slot-time {
+  font-size: 13px;
+  color: var(--ink-faint);
+  margin-top: 2px;
+}
+.icon-btn, .text-btn, .add-btn, .ghost-btn, .primary-btn {
+  appearance: none;
+  font: inherit;
+  cursor: pointer;
+  border-radius: 10px;
+}
+.icon-btn {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-faint);
+  font-size: 13px;
+  padding: 0;
+}
+.icon-btn:focus-visible, .text-btn:focus-visible, .add-btn:focus-visible,
+.ghost-btn:focus-visible, .primary-btn:focus-visible, input:focus-visible {
+  outline: 2px solid var(--cinnabar);
+  outline-offset: 2px;
+}
+.add-btn, .ghost-btn, .primary-btn, .text-btn {
+  min-height: 44px;
+  padding: 8px 14px;
+}
+.add-btn, .ghost-btn {
+  width: 100%;
+  margin-top: 8px;
+  border: 1px dashed var(--rule);
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+.row-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+.row-actions .ghost-btn, .row-actions .primary-btn, .row-actions .text-btn {
+  width: auto;
+  margin: 0;
+  flex: 1;
+}
+.primary-btn {
+  border: 1px solid var(--cinnabar);
+  background: var(--cinnabar);
+  color: #fffaf3;
+  font-weight: 650;
+}
+.text-btn {
+  border: 1px solid var(--rule);
+  background: var(--paper-deep);
+  color: var(--ink-soft);
+}
+.danger { color: var(--cinnabar) !important; border-color: #e2c4c0 !important; background: #f8eeec !important; }
+.edit-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 10px;
+}
+.edit-grid .full { grid-column: 1 / -1; }
+label.field {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-faint);
+}
+label.field input {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+.task.is-done .task-text {
+  color: var(--ink-faint);
+  text-decoration: line-through;
+}
+.check {
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  margin: 0;
+  border: 1.5px solid var(--rule);
+  border-radius: 6px;
+  background: var(--paper);
+  cursor: pointer;
+  display: grid;
+  place-content: center;
+}
+.check:checked {
+  background: var(--cinnabar);
+  border-color: var(--cinnabar);
+}
+.check:checked::after {
+  content: "";
+  width: 5px;
+  height: 9px;
+  border: solid #fffaf3;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg) translate(-1px, -1px);
+}
+.task-tools { margin-left: auto; }
+.add-task {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.add-task input {
+  flex: 1;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+.add-task button {
+  flex: 0 0 auto;
+  min-width: 64px;
+}
+.foot-actions {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.quiet {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ink-faint);
+  font: inherit;
+  font-size: 13px;
+  min-height: 40px;
+  padding: 6px 0;
+  text-align: left;
+  cursor: pointer;
+}
+footer {
+  margin-top: 28px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+  color: var(--ink-faint);
+  font-size: 12px;
+  line-height: 1.7;
+  text-align: center;
+}
+.empty {
+  font-size: 14px;
+  color: var(--ink-faint);
+  padding: 8px 2px;
+}
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>每日状态表</h1>
+  <p class="date-line" id="date-line"></p>
+  <p class="sabbath hidden" id="sabbath">今天是主日，休息敬拜</p>
+
+  <div class="status-row" role="radiogroup" aria-label="今天的状态">
+    <button type="button" class="status-btn" data-status="healthy" aria-pressed="false">健康</button>
+    <button type="button" class="status-btn" data-status="tired" aria-pressed="false">劳累</button>
+    <button type="button" class="status-btn" data-status="sick" aria-pressed="false">生病</button>
+  </div>
+  <p class="hint" id="pick-hint">点一下今天的状态，就会列出今天的安排和提醒。</p>
+
+  <div id="main" class="hidden">
+    <div class="summary" id="summary"></div>
+
+    <section class="block" id="work-block">
+      <h2>工作</h2>
+      <p class="note hidden" id="work-note"></p>
+      <div class="card-list" id="work-list"></div>
+      <button type="button" class="add-btn" data-add="work">加一段时间</button>
+    </section>
+
+    <section class="block" id="exercise-block">
+      <h2>运动</h2>
+      <p class="note hidden" id="exercise-note"></p>
+      <div class="card-list" id="exercise-list"></div>
+      <button type="button" class="add-btn" data-add="exercise">加一段时间</button>
+    </section>
+
+    <section class="block" id="class-block">
+      <h2>上课</h2>
+      <p class="note hidden" id="class-note"></p>
+      <div class="card-list" id="class-list"></div>
+      <button type="button" class="add-btn" data-add="class">加一段时间</button>
+    </section>
+
+    <div class="foot-actions">
+      <button type="button" class="quiet" id="save-defaults">把今天的安排记为这个状态的默认时间</button>
+      <button type="button" class="quiet" id="reset-schedule">恢复这个状态的默认安排</button>
+    </div>
+
+    <section class="block">
+      <h2>日常提醒 <span class="subnote">勾过的第二天会自动清空</span></h2>
+      <div class="card-list" id="task-list"></div>
+      <div class="add-task">
+        <input id="new-task" type="text" maxlength="40" placeholder="添加一项提醒" autocomplete="off" enterkeyhint="done">
+        <button type="button" class="primary-btn" id="add-task">添加</button>
+      </div>
+      <div class="foot-actions">
+        <button type="button" class="quiet" id="restore-tasks">恢复默认清单</button>
+      </div>
+    </section>
+  </div>
+
+  <footer>
+    数据只存在你自己的手机里。<br>
+    用 Safari 打开后，点底部分享按钮，再选「添加到主屏幕」，以后就能像应用一样打开。
+  </footer>
+</div>
+<script>
+(function () {
+  "use strict";
+  var TZ = "Asia/Shanghai";
+  var KEY = "sjzy-daily-status-v1";
+  var LABELS = { healthy: "健康", tired: "劳累", sick: "生病" };
+  var KIND_LABEL = { work: "工作", exercise: "运动", class: "上课" };
+
+  var BUILTIN_SCHEDULE = {
+    healthy: {
+      work: [
+        { title: "上午工作", start: "09:00", end: "12:00" },
+        { title: "下午工作", start: "14:00", end: "17:00" }
+      ],
+      exercise: [
+        { title: "运动", start: "17:30", end: "18:15" }
+      ],
+      class: [
+        { title: "已定课程", start: "19:00", end: "20:30" }
+      ]
+    },
+    tired: {
+      work: [
+        { title: "工作", start: "09:30", end: "12:30" }
+      ],
+      exercise: [
+        { title: "散步或拉伸", start: "16:00", end: "16:20" }
+      ],
+      class: [
+        { title: "已定课程", start: "19:00", end: "20:30" }
+      ]
+    },
+    sick: {
+      work: [
+        { title: "必要时处理急事", start: "10:00", end: "11:00" }
+      ],
+      exercise: [],
+      class: [
+        { title: "已定课程", start: "19:00", end: "20:30" }
+      ]
+    }
+  };
+
+  var BUILTIN_TASKS = [
+    { id: "prayer", text: "晨祷读经", chore: false },
+    { id: "bath", text: "洗澡", chore: true },
+    { id: "hygiene", text: "刷牙洗漱", chore: false },
+    { id: "clean", text: "整理房间或清洁", chore: true },
+    { id: "laundry", text: "洗衣", chore: true },
+    { id: "kids", text: "陪孩子", chore: false },
+    { id: "water", text: "喝水", chore: false },
+    { id: "sleep", text: "按时睡觉", chore: false }
+  ];
+  var REST_TASK = { id: "rest", text: "休息", chore: false, sickOnly: true };
+
+  var store = load();
+  var editing = null;
+  var dateInfo = getDateInfo();
+
+  function uid() {
+    return "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  function clone(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  function getDateInfo(now) {
+    now = now || new Date();
+    var parts = new Intl.DateTimeFormat("zh-CN", {
+      timeZone: TZ, year: "numeric", month: "numeric", day: "numeric", weekday: "long"
+    }).formatToParts(now);
+    var grab = function (type) {
+      var hit = parts.filter(function (x) { return x.type === type; })[0];
+      return hit ? hit.value : "";
+    };
+    var label = grab("year") + "年" + grab("month") + "月" + grab("day") + "日  " + grab("weekday");
+    var iso = new Intl.DateTimeFormat("en-CA", {
+      timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit"
+    }).format(now);
+    var wd = new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "short" }).format(now);
+    var isSunday = wd === "Sun";
+    return { iso: iso, label: label, isSunday: isSunday };
+  }
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (!raw) return { v: 1 };
+      var data = JSON.parse(raw);
+      if (!data || data.v !== 1) return { v: 1 };
+      return data;
+    } catch (e) {
+      return { v: 1 };
+    }
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(store));
+    } catch (e) {}
+  }
+
+  function defaultsFor(status) {
+    if (store.defaults && store.defaults[status]) return clone(store.defaults[status]);
+    return withIds(clone(BUILTIN_SCHEDULE[status]));
+  }
+
+  function withIds(sched) {
+    ["work", "exercise", "class"].forEach(function (k) {
+      (sched[k] || []).forEach(function (slot) {
+        if (!slot.id) slot.id = uid();
+      });
+    });
+    return sched;
+  }
+
+  function taskList() {
+    return store.tasks ? clone(store.tasks) : clone(BUILTIN_TASKS);
+  }
+
+  function ensureToday() {
+    dateInfo = getDateInfo();
+    if (!store.day || store.day.date !== dateInfo.iso) {
+      store.day = {
+        date: dateInfo.iso,
+        status: null,
+        schedule: null,
+        checked: {}
+      };
+      save();
+    }
+  }
+
+  function minutesOf(hhmm) {
+    var p = (hhmm || "00:00").split(":");
+    return parseInt(p[0], 10) * 60 + parseInt(p[1], 10);
+  }
+
+  function durationMinutes(slot) {
+    var d = minutesOf(slot.end) - minutesOf(slot.start);
+    return d > 0 ? d : 0;
+  }
+
+  function formatDuration(mins) {
+    if (mins <= 0) return "0 分钟";
+    if (mins % 60 === 0) return (mins / 60) + " 小时";
+    if (mins % 30 === 0) return (mins / 60) + " 小时";
+    return mins + " 分钟";
+  }
+
+  function totalMinutes(list) {
+    return (list || []).reduce(function (n, s) { return n + durationMinutes(s); }, 0);
+  }
+
+  function formatRange(slot) {
+    return slot.start + "–" + slot.end + "  " + formatDuration(durationMinutes(slot));
+  }
+
+  function escapeHtml(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function visibleTasks() {
+    var status = store.day && store.day.status;
+    var list = taskList();
+    if (status === "sick") {
+      list = list.filter(function (t) { return !t.chore; });
+      var hasRest = list.some(function (t) { return t.id === REST_TASK.id; });
+      if (!hasRest) list.push(clone(REST_TASK));
+    } else {
+      list = list.filter(function (t) { return !t.sickOnly; });
+    }
+    return list;
+  }
+
+  function render() {
+    ensureToday();
+    document.getElementById("date-line").textContent = dateInfo.label;
+    document.getElementById("sabbath").classList.toggle("hidden", !dateInfo.isSunday);
+
+    var status = store.day.status;
+    document.querySelectorAll(".status-btn").forEach(function (btn) {
+      var on = btn.getAttribute("data-status") === status;
+      btn.classList.toggle("is-on", on);
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+
+    var main = document.getElementById("main");
+    var hint = document.getElementById("pick-hint");
+    if (!status) {
+      main.classList.add("hidden");
+      hint.classList.remove("hidden");
+      return;
+    }
+    hint.classList.add("hidden");
+    main.classList.remove("hidden");
+
+    var sched = store.day.schedule || defaultsFor(status);
+    store.day.schedule = sched;
+
+    document.getElementById("work-block").classList.toggle("hidden", dateInfo.isSunday);
+    setNote("work-note", status === "sick" && !dateInfo.isSunday ? "以休息为主，必要时再看这一小时。" : "");
+    setNote("exercise-note", status === "sick" ? "今天不运动，以休息为主。" : (status === "tired" ? "只做轻松的散步或拉伸。" : ""));
+    setNote("class-note", status === "sick" ? "已定的课请请假，或请人代课。" : (status === "tired" ? "只保留已定的课。" : "上课照常。"));
+
+    renderSlots("work", sched.work || []);
+    renderSlots("exercise", sched.exercise || []);
+    renderSlots("class", sched.class || []);
+    renderSummary(status, sched);
+    renderTasks();
+  }
+
+  function setNote(id, text) {
+    var el = document.getElementById(id);
+    if (!text) {
+      el.classList.add("hidden");
+      el.textContent = "";
+    } else {
+      el.classList.remove("hidden");
+      el.textContent = text;
+    }
+  }
+
+  function renderSummary(status, sched) {
+    var parts = [];
+    if (!dateInfo.isSunday) {
+      var w = totalMinutes(sched.work);
+      parts.push("工作 <strong>" + formatDuration(w) + "</strong>");
+    }
+    var e = totalMinutes(sched.exercise);
+    if (status === "sick" && e === 0) parts.push("不运动");
+    else parts.push("运动 <strong>" + formatDuration(e) + "</strong>");
+    var c = totalMinutes(sched.class);
+    if (c === 0) parts.push("没有排课");
+    else parts.push("上课 <strong>" + formatDuration(c) + "</strong>");
+    document.getElementById("summary").innerHTML = "今天：" + parts.join("，") + "。";
+  }
+
+  function renderSlots(kind, list) {
+    var box = document.getElementById(kind + "-list");
+    if (!list.length && editing !== kind) {
+      box.innerHTML = '<div class="empty">还没有安排，需要的话可以加一段时间。</div>';
+      return;
+    }
+    box.innerHTML = list.map(function (slot) {
+      if (editing && editing.kind === kind && editing.id === slot.id) {
+        return (
+          '<div class="slot" data-kind="' + kind + '" data-id="' + escapeHtml(slot.id) + '">' +
+            '<div class="edit-grid">' +
+              '<label class="field full">名称<input type="text" maxlength="20" data-f="title" value="' + escapeHtml(slot.title) + '"></label>' +
+              '<label class="field">开始<input type="time" data-f="start" value="' + escapeHtml(slot.start) + '"></label>' +
+              '<label class="field">结束<input type="time" data-f="end" value="' + escapeHtml(slot.end) + '"></label>' +
+            '</div>' +
+            '<div class="row-actions">' +
+              '<button type="button" class="primary-btn" data-save-slot>保存</button>' +
+              '<button type="button" class="text-btn" data-cancel-slot>取消</button>' +
+              '<button type="button" class="text-btn danger" data-del-slot>删除</button>' +
+            '</div>' +
+          '</div>'
+        );
+      }
+      return (
+        '<div class="slot" data-kind="' + kind + '" data-id="' + escapeHtml(slot.id) + '">' +
+          '<div class="slot-head">' +
+            '<div class="slot-main">' +
+              '<div class="slot-title">' + escapeHtml(slot.title) + '</div>' +
+              '<div class="slot-time">' + escapeHtml(formatRange(slot)) + '</div>' +
+            '</div>' +
+            '<button type="button" class="icon-btn" data-edit-slot>修改</button>' +
+          '</div>' +
+        '</div>'
+      );
+    }).join("");
+  }
+
+  function renderTasks() {
+    var checked = (store.day && store.day.checked) || {};
+    var list = visibleTasks();
+    var box = document.getElementById("task-list");
+    if (!list.length) {
+      box.innerHTML = '<div class="empty">清单是空的，可以自己添加。</div>';
+      return;
+    }
+    box.innerHTML = list.map(function (t) {
+      var on = !!checked[t.id];
+      return (
+        '<div class="task' + (on ? " is-done" : "") + '" data-task="' + escapeHtml(t.id) + '">' +
+          '<input class="check" type="checkbox"' + (on ? " checked" : "") + ' aria-label="' + escapeHtml(t.text) + '">' +
+          '<span class="task-text">' + escapeHtml(t.text) + '</span>' +
+          (t.sickOnly ? "" : '<button type="button" class="icon-btn task-tools" data-del-task>删除</button>') +
+        '</div>'
+      );
+    }).join("");
+  }
+
+  function applyStatus(status, force) {
+    if (!force && store.day && store.day.status === status) return;
+    store.day.status = status;
+    store.day.schedule = defaultsFor(status);
+    editing = null;
+    save();
+    render();
+  }
+
+  document.querySelector(".status-row").addEventListener("click", function (ev) {
+    var btn = ev.target.closest(".status-btn");
+    if (!btn) return;
+    var status = btn.getAttribute("data-status");
+    if (store.day && store.day.status && store.day.status !== status) {
+      if (!confirm("改成「" + LABELS[status] + "」后，今天的安排会换成这个状态的默认时间。确定吗？")) return;
+    }
+    applyStatus(status, true);
+  });
+
+  document.getElementById("main").addEventListener("click", function (ev) {
+    var add = ev.target.closest("[data-add]");
+    if (add) {
+      var kind = add.getAttribute("data-add");
+      var slot = { id: uid(), title: KIND_LABEL[kind], start: "09:00", end: "10:00" };
+      store.day.schedule[kind] = store.day.schedule[kind] || [];
+      store.day.schedule[kind].push(slot);
+      editing = { kind: kind, id: slot.id };
+      save();
+      render();
+      return;
+    }
+    var editBtn = ev.target.closest("[data-edit-slot]");
+    if (editBtn) {
+      var slotEl = editBtn.closest(".slot");
+      editing = { kind: slotEl.getAttribute("data-kind"), id: slotEl.getAttribute("data-id") };
+      render();
+      return;
+    }
+    var cancel = ev.target.closest("[data-cancel-slot]");
+    if (cancel) {
+      editing = null;
+      render();
+      return;
+    }
+    var saveBtn = ev.target.closest("[data-save-slot]");
+    if (saveBtn) {
+      var box = saveBtn.closest(".slot");
+      var kind = box.getAttribute("data-kind");
+      var id = box.getAttribute("data-id");
+      var title = (box.querySelector('[data-f="title"]').value || "").trim() || KIND_LABEL[kind];
+      var start = box.querySelector('[data-f="start"]').value || "09:00";
+      var end = box.querySelector('[data-f="end"]').value || "10:00";
+      if (minutesOf(end) <= minutesOf(start)) {
+        alert("结束时间要晚于开始时间。");
+        return;
+      }
+      store.day.schedule[kind].forEach(function (s) {
+        if (s.id === id) {
+          s.title = title.slice(0, 20);
+          s.start = start;
+          s.end = end;
+        }
+      });
+      editing = null;
+      save();
+      render();
+      return;
+    }
+    var delSlot = ev.target.closest("[data-del-slot]");
+    if (delSlot) {
+      var box2 = delSlot.closest(".slot");
+      var kind2 = box2.getAttribute("data-kind");
+      var id2 = box2.getAttribute("data-id");
+      if (!confirm("删除这段安排？")) return;
+      store.day.schedule[kind2] = (store.day.schedule[kind2] || []).filter(function (s) { return s.id !== id2; });
+      editing = null;
+      save();
+      render();
+      return;
+    }
+    var delTask = ev.target.closest("[data-del-task]");
+    if (delTask) {
+      var id3 = delTask.closest(".task").getAttribute("data-task");
+      var t = taskList().filter(function (x) { return x.id === id3; })[0];
+      if (!t) return;
+      if (!confirm("从清单里去掉「" + t.text + "」？")) return;
+      store.tasks = taskList().filter(function (x) { return x.id !== id3; });
+      if (store.day.checked) delete store.day.checked[id3];
+      save();
+      render();
+      return;
+    }
+  });
+
+  document.getElementById("task-list").addEventListener("change", function (ev) {
+    var box = ev.target.closest(".task");
+    if (!box || ev.target.type !== "checkbox") return;
+    store.day.checked = store.day.checked || {};
+    if (ev.target.checked) store.day.checked[box.getAttribute("data-task")] = true;
+    else delete store.day.checked[box.getAttribute("data-task")];
+    save();
+    render();
+  });
+
+  function addTask() {
+    var input = document.getElementById("new-task");
+    var text = (input.value || "").trim();
+    if (!text) return;
+    var tasks = taskList();
+    tasks.push({ id: uid(), text: text.slice(0, 40), chore: false });
+    store.tasks = tasks;
+    input.value = "";
+    save();
+    render();
+    input.focus();
+  }
+
+  document.getElementById("add-task").addEventListener("click", addTask);
+  document.getElementById("new-task").addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter") {
+      ev.preventDefault();
+      addTask();
+    }
+  });
+
+  document.getElementById("save-defaults").addEventListener("click", function () {
+    if (!store.day || !store.day.status || !store.day.schedule) return;
+    store.defaults = store.defaults || {};
+    store.defaults[store.day.status] = clone(store.day.schedule);
+    save();
+    this.textContent = "已记下，以后选这个状态会用今天的时间";
+    var btn = this;
+    setTimeout(function () { btn.textContent = "把今天的安排记为这个状态的默认时间"; }, 2200);
+  });
+
+  document.getElementById("reset-schedule").addEventListener("click", function () {
+    if (!store.day || !store.day.status) return;
+    if (!confirm("把今天的安排恢复成这个状态的默认时间？")) return;
+    store.day.schedule = defaultsFor(store.day.status);
+    editing = null;
+    save();
+    render();
+  });
+
+  document.getElementById("restore-tasks").addEventListener("click", function () {
+    if (!confirm("恢复默认提醒清单？你自己加的项目会保留，已勾选的也不变。")) return;
+    var current = taskList();
+    var have = {};
+    current.forEach(function (t) { have[t.id] = true; });
+    var merged = [];
+    BUILTIN_TASKS.forEach(function (t) {
+      merged.push(have[t.id] ? current.filter(function (x) { return x.id === t.id; })[0] : clone(t));
+    });
+    current.forEach(function (t) {
+      var isBuiltin = BUILTIN_TASKS.some(function (b) { return b.id === t.id; }) || t.id === REST_TASK.id;
+      if (!isBuiltin) merged.push(t);
+    });
+    store.tasks = merged;
+    save();
+    render();
+  });
+
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") {
+      var next = getDateInfo();
+      if (next.iso !== dateInfo.iso) {
+        editing = null;
+        render();
+      }
+    }
+  });
+
+  setInterval(function () {
+    var next = getDateInfo();
+    if (next.iso !== dateInfo.iso) {
+      editing = null;
+      render();
+    }
+  }, 60000);
+
+  render();
+})();
+</script>
+</body>
+</html>
